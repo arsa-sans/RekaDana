@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-const DEFAULT_ALLOWED_ORIGINS = ["https://rekadana.vercel.app"];
+const DEFAULT_ALLOWED_ORIGINS = ["https://reka-dana.vercel.app"];
 
 export const CORS_ALLOWED_METHODS = "GET, POST, PATCH, DELETE, OPTIONS";
 export const CORS_ALLOWED_HEADERS = "Authorization, Content-Type";
