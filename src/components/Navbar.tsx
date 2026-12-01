@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
@@ -24,12 +25,15 @@ export default function Navbar() {
           href="#"
           className="flex items-center gap-2.5 text-white font-bold text-lg tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#35B88A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#153D35] rounded"
         >
-          <div
-            className="w-7 h-7 rounded-[6px] bg-[#35B88A] flex items-center justify-center font-bold text-[#153D35] text-sm select-none"
+          <Image
+            src="/logo.png"
+            alt=""
+            width={28}
+            height={28}
+            className="rounded-[6px]"
             aria-hidden="true"
-          >
-            R
-          </div>
+            priority
+          />
           <span>RekaDana</span>
         </a>
 

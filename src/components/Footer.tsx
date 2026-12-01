@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 export default function Footer() {
   const year = new Date().getFullYear();
 
@@ -5,7 +7,13 @@ export default function Footer() {
     <footer className="py-10 border-t border-[#D1E8DF] bg-[#F6F8F7]">
       <div className="max-w-5xl mx-auto px-5 flex flex-col sm:flex-row justify-between gap-4">
         <div>
-          <p className="font-bold text-base text-[#153D35]">RekaDana</p>
+          <Image
+            src="/logo_text.png"
+            alt="RekaDana"
+            width={140}
+            height={93}
+            className="h-9 w-auto"
+          />
           <p className="text-sm mt-1 text-[#64748B]">
             Aplikasi pengelolaan anggaran kegiatan sekolah.
           </p>

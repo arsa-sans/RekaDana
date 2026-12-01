@@ -244,12 +244,18 @@ Ikon yang disetujui per domain:
 
 ## 8. Logo
 
-**Konsep yang ditetapkan pengguna:** simbol geometris yang menggabungkan bentuk huruf R atau D dengan elemen grafis dan alur. Sederhana agar mudah dikenali sebagai favicon, ikon aplikasi Android, dan header dashboard web.
+**Konsep yang ditetapkan pengguna:** simbol geometris yang menggabungkan bentuk huruf R dengan ikon batang grafik keuangan, swoosh, dan latar squircle dengan aksen mint. Sederhana agar mudah dikenali sebagai favicon, ikon aplikasi Android, dan header dashboard web.
 
-**Status:** `[LOGO]` — placeholder teks "RekaDana" digunakan sampai logo final tersedia.
-Tidak ada logo yang digenerate AI sebagai versi final (R-23).
+**Status:** ✅ Logo final terpasang.
 
-**Catatan untuk implementasi:** logo yang sudah tampak di konsep (gambar M/huruf abstrak dalam kotak gelap) dapat dijadikan referensi saat mengerjakan asset logo. Konfirmasi dengan pengguna sebelum dipasang sebagai asset final.
+| File | Lokasi | Penggunaan |
+|------|--------|-----------|
+| `logo.png` | `public/logo.png` | Favicon (`src/app/icon.png`), Apple touch icon, Navbar icon mark |
+| `logo_text.png` | `public/logo_text.png` | Footer wordmark, OpenGraph image (`src/app/opengraph-image.png`) |
+
+**Navbar:** `Image` Next.js 28×28px dari `/logo.png` menggantikan kotak "R" sebelumnya.  
+**Footer:** `Image` Next.js dari `/logo_text.png` (wordmark horizontal) menggantikan teks "RekaDana".  
+**Favicon/Icon:** `src/app/icon.png` dan `src/app/apple-icon.png` — Next.js 16 auto-deteksi.
 
 ---
 
