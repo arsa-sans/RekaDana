@@ -96,6 +96,25 @@ export const memberships = pgTable(
   ]
 );
 
+export const organizationInvites = pgTable(
+  "organization_invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    code: text("code").notNull().unique(),
+    role: membershipRoleEnum("role").notNull().default("panitia_anggota"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    isActive: boolean("is_active").notNull().default(true),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("organization_invites_org_idx").on(t.organizationId)]
+);
+
 export const events = pgTable(
   "events",
   {
