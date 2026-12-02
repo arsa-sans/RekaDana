@@ -145,6 +145,60 @@ export const updateEventSchema = z
     isActive: data.isActive,
   }));
 
+export const membershipRoleSchema = z.enum(
+  ["ketua_kegiatan", "bendahara", "panitia_anggota"],
+  { error: "Peran anggota tidak valid." }
+);
+
+export const addOrganizationMemberSchema = z.object({
+  email: z
+    .string({ error: "Alamat email anggota wajib diisi." })
+    .trim()
+    .toLowerCase()
+    .email("Format alamat email tidak valid."),
+  role: membershipRoleSchema.default("panitia_anggota"),
+});
+
+export const updateOrganizationMemberSchema = z
+  .object({
+    role: membershipRoleSchema.optional(),
+    isActive: z.boolean({ error: "Status aktif harus berupa boolean." }).optional(),
+  })
+  .refine(
+    (data) => data.role !== undefined || data.isActive !== undefined,
+    {
+      path: ["general"],
+      message: "Minimal satu perubahan data anggota harus diisi.",
+    }
+  );
+
+export const createOrganizationInviteSchema = z.object({
+  role: membershipRoleSchema.default("panitia_anggota"),
+  expiresInDays: z
+    .number({ error: "Masa berlaku kode undangan harus berupa angka." })
+    .int("Masa berlaku kode undangan harus bilangan bulat.")
+    .min(1, "Masa berlaku minimal 1 hari.")
+    .max(90, "Masa berlaku maksimal 90 hari.")
+    .optional(),
+});
+
+export const joinOrganizationByCodeSchema = z.object({
+  code: z
+    .string({ error: "Kode undangan wajib diisi." })
+    .trim()
+    .toUpperCase()
+    .min(4, "Kode undangan minimal 4 karakter.")
+    .max(32, "Kode undangan maksimal 32 karakter.")
+    .regex(
+      /^[A-Z0-9-]+$/,
+      "Kode undangan hanya boleh berisi huruf, angka, dan tanda hubung (-)."
+    ),
+});
+
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+export type AddOrganizationMemberInput = z.infer<typeof addOrganizationMemberSchema>;
+export type UpdateOrganizationMemberInput = z.infer<typeof updateOrganizationMemberSchema>;
+export type CreateOrganizationInviteInput = z.infer<typeof createOrganizationInviteSchema>;
+export type JoinOrganizationByCodeInput = z.infer<typeof joinOrganizationByCodeSchema>;
