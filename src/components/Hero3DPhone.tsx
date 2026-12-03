@@ -46,7 +46,7 @@ export default function Hero3DPhone() {
     const phoneGroup = new THREE.Group();
     scene.add(phoneGroup);
 
-    const bodyW = 3.0;
+    const bodyW = 2.94;
     const bodyH = 6.2;
     const bodyD = 0.26;
 
@@ -71,133 +71,82 @@ export default function Hero3DPhone() {
     );
     phoneGroup.add(rim);
 
-    // ─── Screen canvas: RekaDana UI ───
+    // ─── Screen texture: screenshot asli aplikasi Android RekaDana ───
+    // Alasan: menampilkan produk nyata (tampilan_android.jpg, 1080x2315)
+    // menggantikan mockup sintetis agar bukti visual sesuai aplikasi Android (R-22, C-5).
     const canvas = document.createElement("canvas");
-    canvas.width = 480;
-    canvas.height = 960;
+    canvas.width = 1080;
+    canvas.height = 2315;
     const ctx = canvas.getContext("2d")!;
+    const cornerRadius = 36;
 
-    // Background gradient Forest → dark
-    const bg = ctx.createLinearGradient(0, 0, 0, 960);
-    bg.addColorStop(0, "#153D35");
-    bg.addColorStop(0.35, "#0d2b25");
-    bg.addColorStop(1, "#081a16");
-    ctx.fillStyle = bg;
-    ctx.roundRect(0, 0, 480, 960, 20);
-    ctx.fill();
-
-    // Status bar / notch
-    ctx.fillStyle = "#0a1f1b";
-    ctx.beginPath();
-    ctx.roundRect(160, 16, 160, 32, 16);
-    ctx.fill();
-
-    // Header
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 22px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText("RekaDana", 36, 100);
-
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
-    ctx.font = "13px sans-serif";
-    ctx.fillText("OSIS SMK Nusantara 1", 36, 122);
-
-    // Summary card
-    ctx.fillStyle = "rgba(53,184,138,0.14)";
-    ctx.strokeStyle = "rgba(53,184,138,0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(30, 148, 420, 170, 20);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(255,255,255,0.65)";
-    ctx.font = "14px sans-serif";
-    ctx.fillText("Total Anggaran Kegiatan", 55, 185);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 30px sans-serif";
-    ctx.fillText("Rp 15.000.000", 55, 225);
-
-    ctx.fillStyle = "#35b88a";
-    ctx.font = "bold 13px sans-serif";
-    ctx.fillText("Rp 10.600.000 teralokasi", 55, 258);
-
-    // Progress bar anggaran
-    ctx.fillStyle = "rgba(255,255,255,0.1)";
-    ctx.beginPath();
-    ctx.roundRect(55, 275, 390, 8, 4);
-    ctx.fill();
-    ctx.fillStyle = "#35b88a";
-    ctx.beginPath();
-    ctx.roundRect(55, 275, 275, 8, 4);
-    ctx.fill();
-
-    // Expense rows
-    ctx.fillStyle = "rgba(255,255,255,0.07)";
-    ctx.beginPath();
-    ctx.roundRect(30, 345, 420, 260, 16);
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 16px sans-serif";
-    ctx.fillText("Pos Anggaran Terencana", 52, 380);
-
-    const rows = [
-      { label: "Sewa Panggung & Tenda", amt: "Rp 4.500.000", pct: 0.75, color: "#35b88a" },
-      { label: "Kostum Penampil", amt: "Rp 3.600.000", pct: 0.60, color: "#2ea87d" },
-      { label: "Konsumsi Panitia & Tamu", amt: "Rp 2.500.000", pct: 0.42, color: "#1a7a5e" },
-    ];
-
-    rows.forEach((row, i) => {
-      const y = 415 + i * 68;
-      ctx.fillStyle = "rgba(255,255,255,0.75)";
-      ctx.font = "13px sans-serif";
-      ctx.fillText(row.label, 52, y);
-      ctx.fillStyle = row.color;
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(row.amt, 310, y);
-      ctx.fillStyle = "rgba(255,255,255,0.1)";
+    const drawLoadingFallback = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(52, y + 10, 360, 7, 3.5);
-      ctx.fill();
-      ctx.fillStyle = row.color;
-      ctx.beginPath();
-      ctx.roundRect(52, y + 10, 360 * row.pct, 7, 3.5);
-      ctx.fill();
-    });
+      ctx.roundRect(0, 0, canvas.width, canvas.height, cornerRadius);
+      ctx.clip();
 
-    // CTA button
-    ctx.fillStyle = "#35b88a";
-    ctx.beginPath();
-    ctx.roundRect(44, 790, 392, 56, 12);
-    ctx.fill();
-    ctx.fillStyle = "#153D35";
-    ctx.font = "bold 17px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("+ Ajukan Pengeluaran", 240, 825);
-    ctx.textAlign = "left";
+      const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bg.addColorStop(0, "#153D35");
+      bg.addColorStop(1, "#0d2b25");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Status badge
-    ctx.fillStyle = "#d1fae5";
-    ctx.beginPath();
-    ctx.roundRect(44, 862, 120, 28, 14);
-    ctx.fill();
-    ctx.fillStyle = "#065f46";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText("● Disetujui (3)", 55, 881);
+      ctx.fillStyle = "#eaf5f0";
+      ctx.font = "bold 44px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("RekaDana", canvas.width / 2, canvas.height / 2);
+      ctx.restore();
+    };
 
-    ctx.fillStyle = "#fef3c7";
-    ctx.beginPath();
-    ctx.roundRect(174, 862, 118, 28, 14);
-    ctx.fill();
-    ctx.fillStyle = "#92400e";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText("⏳ Menunggu (1)", 184, 881);
+    drawLoadingFallback();
 
     const screenTexture = new THREE.CanvasTexture(canvas);
+    screenTexture.colorSpace = THREE.SRGBColorSpace;
+    screenTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    screenTexture.minFilter = THREE.LinearMipmapLinearFilter;
+    screenTexture.magFilter = THREE.LinearFilter;
+
+    let isDisposed = false;
+    const screenImg = new window.Image();
+    screenImg.decoding = "async";
+    screenImg.onload = () => {
+      if (isDisposed) return;
+
+      // Cover-fit menjaga rasio asli gambar (1080:2315) tanpa distorsi
+      const scale = Math.max(
+        canvas.width / screenImg.naturalWidth,
+        canvas.height / screenImg.naturalHeight
+      );
+      const drawW = screenImg.naturalWidth * scale;
+      const drawH = screenImg.naturalHeight * scale;
+      const offsetX = (canvas.width - drawW) / 2;
+      const offsetY = (canvas.height - drawH) / 2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(0, 0, canvas.width, canvas.height, cornerRadius);
+      ctx.clip();
+      ctx.drawImage(screenImg, offsetX, offsetY, drawW, drawH);
+
+      // Bingkai tipis agar batas layar terang kontras rapi terhadap chassis Forest
+      ctx.strokeStyle = "rgba(10, 31, 27, 0.35)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, canvas.width, canvas.height, cornerRadius);
+      ctx.stroke();
+      ctx.restore();
+
+      screenTexture.needsUpdate = true;
+    };
+    screenImg.src = "/tampilan_android.jpg";
+
     const screenMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(bodyW - 0.11, bodyH - 0.14),
-      new THREE.MeshBasicMaterial({ map: screenTexture })
+      new THREE.MeshBasicMaterial({ map: screenTexture, transparent: true })
     );
     screenMesh.position.z = bodyD / 2 + 0.004;
     phoneGroup.add(screenMesh);
@@ -472,6 +421,7 @@ export default function Hero3DPhone() {
     const onResize = () => {
       const w = container.clientWidth;
       const h = container.clientHeight;
+      if (!w || !h) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -479,9 +429,14 @@ export default function Hero3DPhone() {
     window.addEventListener("resize", onResize);
 
     return () => {
+      isDisposed = true;
+      screenImg.onload = null;
       cancelAnimationFrame(animId);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("resize", onResize);
+      screenTexture.dispose();
+      badgeTexture.dispose();
+      faceTexture.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
