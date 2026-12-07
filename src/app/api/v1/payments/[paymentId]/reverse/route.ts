@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { requireAuth } from "@/server/auth/session";
 import { requirePaymentAccess, requireRole } from "@/server/authorization";
 import { handleExpenseError } from "@/server/http/expense-error";
+import { checkRateLimit, getClientIp } from "@/server/http/ratelimit";
 import { parseJsonBody, validateUuidParam } from "@/server/http/request";
 import { apiError, apiSuccess, formatZodErrors } from "@/server/http/response";
 import { reverseExpensePayment } from "@/server/modules/expenses.service";
@@ -23,6 +24,17 @@ export async function POST(
 
   const auth = await requireAuth(req, correlationId);
   if (!auth.ok) return auth.response;
+
+  const ip = getClientIp(req.headers);
+  if (!checkRateLimit("payments:reverse", `${auth.user.id}:${ip}`, 20, 60_000)) {
+    return apiError(
+      "RATE_LIMIT_EXCEEDED",
+      "Terlalu banyak permintaan pembatalan pembayaran dalam waktu singkat.",
+      429,
+      {},
+      correlationId
+    );
+  }
 
   const { paymentId } = await context.params;
   const paramValidation = validateUuidParam(paymentId, "pembayaran", correlationId);
