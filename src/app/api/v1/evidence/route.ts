@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { requireAuth } from "@/server/auth/session";
 import { apiSuccess, apiError } from "@/server/http/response";
+import { internalServerError, validateUuidParam } from "@/server/http/request";
+import { checkRateLimit, getClientIp } from "@/server/http/ratelimit";
 import {
   uploadEvidence,
   getExpenseRequestOrganizationId,
@@ -9,8 +11,16 @@ import {
 import { requireMembership } from "@/server/authorization";
 import { MAX_FILE_SIZE_BYTES } from "@/server/storage/magic-bytes";
 
-// Multipart body size limit: 5 MiB for the file + a small overhead for form fields.
 export const maxDuration = 30;
+
+function sanitizeOriginalFileName(rawName: string): string {
+  const baseName = rawName.split(/[\\/]/).pop() ?? "file";
+  const cleaned = baseName
+    .replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, "_")
+    .trim();
+  if (!cleaned) return "bukti_transaksi";
+  return cleaned.slice(0, 120);
+}
 
 export async function POST(req: NextRequest) {
   const requestId = randomUUID();
@@ -19,7 +29,17 @@ export async function POST(req: NextRequest) {
   if (!authResult.ok) return authResult.response;
   const { user } = authResult;
 
-  // Parse multipart form — Next.js App Router handles this natively.
+  const ip = getClientIp(req.headers);
+  if (!checkRateLimit("evidence:upload", `${user.id}:${ip}`, 20, 60_000)) {
+    return apiError(
+      "RATE_LIMIT_EXCEEDED",
+      "Terlalu banyak unggahan bukti dalam waktu singkat. Tunggu sebentar lalu coba lagi.",
+      429,
+      {},
+      requestId
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -44,6 +64,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const paramCheck = validateUuidParam(
+    expenseRequestId,
+    "permintaan pengeluaran",
+    requestId
+  );
+  if (!paramCheck.ok) return paramCheck.response;
+
   const fileEntry = formData.get("file");
   if (!fileEntry || !(fileEntry instanceof Blob)) {
     return apiError(
@@ -55,7 +82,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Guard against oversized uploads before reading all bytes into memory.
   if (fileEntry.size > MAX_FILE_SIZE_BYTES) {
     return apiError(
       "FILE_TOO_LARGE",
@@ -66,64 +92,70 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const originalFileName =
-    fileEntry instanceof File ? fileEntry.name : "unknown";
-
-  // Resolve the organization — needed for tenant isolation check.
-  const organizationId = await getExpenseRequestOrganizationId(expenseRequestId);
-  if (!organizationId) {
-    return apiError(
-      "EXPENSE_REQUEST_NOT_FOUND",
-      "Permintaan pengeluaran tidak ditemukan.",
-      404,
-      {},
-      requestId
-    );
-  }
-
-  // Confirm the caller is an active member of that organization.
-  const membershipResult = await requireMembership(user.id, organizationId, requestId);
-  if (!membershipResult.ok) return membershipResult.response;
-
-  // Read into Uint8Array — only after size pre-check to avoid unnecessary allocation.
-  const arrayBuffer = await fileEntry.arrayBuffer();
-  const fileBuffer = new Uint8Array(arrayBuffer);
-
-  const result = await uploadEvidence({
-    expenseRequestId,
-    uploadedBy: user.id,
-    organizationId,
-    originalFileName,
-    fileBuffer,
-  });
-
-  if (!result.ok) {
-    const statusMap: Record<string, number> = {
-      FILE_TOO_LARGE: 413,
-      UNSUPPORTED_FILE_TYPE: 415,
-      UPLOAD_FAILED: 500,
-    };
-    return apiError(
-      result.code,
-      result.message,
-      statusMap[result.code] ?? 500,
-      {},
-      requestId
-    );
-  }
-
-  const { evidence } = result;
-  return apiSuccess(
-    {
-      id: evidence.id,
-      expenseRequestId: evidence.expenseRequestId,
-      originalFileName: evidence.originalFileName,
-      detectedFileType: evidence.detectedFileType,
-      fileSizeBytes: evidence.fileSizeBytes,
-      uploadedBy: evidence.uploadedBy,
-      createdAt: evidence.createdAt,
-    },
-    201,
-    requestId
+  const originalFileName = sanitizeOriginalFileName(
+    fileEntry instanceof File ? fileEntry.name : "bukti_transaksi"
   );
+
+  try {
+    const organizationId = await getExpenseRequestOrganizationId(paramCheck.value);
+    if (!organizationId) {
+      return apiError(
+        "EXPENSE_REQUEST_NOT_FOUND",
+        "Permintaan pengeluaran tidak ditemukan.",
+        404,
+        {},
+        requestId
+      );
+    }
+
+    const membershipResult = await requireMembership(
+      user.id,
+      organizationId,
+      requestId
+    );
+    if (!membershipResult.ok) return membershipResult.response;
+
+    const arrayBuffer = await fileEntry.arrayBuffer();
+    const fileBuffer = new Uint8Array(arrayBuffer);
+
+    const result = await uploadEvidence({
+      expenseRequestId: paramCheck.value,
+      uploadedBy: user.id,
+      organizationId,
+      originalFileName,
+      fileBuffer,
+    });
+
+    if (!result.ok) {
+      const statusMap: Record<string, number> = {
+        FILE_TOO_LARGE: 413,
+        UNSUPPORTED_FILE_TYPE: 415,
+        UPLOAD_FAILED: 500,
+      };
+      return apiError(
+        result.code,
+        result.message,
+        statusMap[result.code] ?? 500,
+        {},
+        requestId
+      );
+    }
+
+    const { evidence } = result;
+    return apiSuccess(
+      {
+        id: evidence.id,
+        expenseRequestId: evidence.expenseRequestId,
+        originalFileName: evidence.originalFileName,
+        detectedFileType: evidence.detectedFileType,
+        fileSizeBytes: evidence.fileSizeBytes,
+        uploadedBy: evidence.uploadedBy,
+        createdAt: evidence.createdAt,
+      },
+      201,
+      requestId
+    );
+  } catch {
+    return internalServerError(requestId);
+  }
 }
