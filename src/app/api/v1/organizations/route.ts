@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/server/auth/session";
+import { checkRateLimit, getClientIp } from "@/server/http/ratelimit";
 import { internalServerError, parseJsonBody } from "@/server/http/request";
 import { apiError, apiSuccess, formatZodErrors } from "@/server/http/response";
 import {
@@ -18,6 +19,17 @@ export async function GET(req: NextRequest) {
     return auth.response;
   }
 
+  const ip = getClientIp(req.headers);
+  if (!checkRateLimit("org:create", `${auth.user.id}:${ip}`, 10, 60_000)) {
+    return apiError(
+      "RATE_LIMIT_EXCEEDED",
+      "Terlalu banyak pembuatan organisasi dalam waktu singkat.",
+      429,
+      {},
+      requestId
+    );
+  }
+
   try {
     const organizations = await listUserOrganizations(auth.user.id);
     return apiSuccess(organizations, 200, requestId);
@@ -32,6 +44,17 @@ export async function POST(req: NextRequest) {
   const auth = await requireAuth(req, requestId);
   if (!auth.ok) {
     return auth.response;
+  }
+
+  const ip = getClientIp(req.headers);
+  if (!checkRateLimit("org:create", `${auth.user.id}:${ip}`, 10, 60_000)) {
+    return apiError(
+      "RATE_LIMIT_EXCEEDED",
+      "Terlalu banyak pembuatan organisasi dalam waktu singkat.",
+      429,
+      {},
+      requestId
+    );
   }
 
   const bodyResult = await parseJsonBody(req, requestId);
