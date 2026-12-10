@@ -2,7 +2,7 @@
  * Seed script: data demo RekaDana yang bersih dan selaras untuk demo lintas-role.
  *
  * Jalankan:
- *   bun run db:seed           -> skip jika osis-smk-nusantara-1 sudah ada
+ *   bun run db:seed            -> skip jika osis-sman-2-cendekia sudah ada
  *   bun run db:seed -- --reset -> bersihkan data uji/demo lama lalu buat ulang data demo bersih
  */
 
@@ -32,8 +32,9 @@ import { hashPassword } from "../auth/password";
 import { uploadEvidence } from "../modules/evidence.service";
 
 const DEMO_PASSWORD = "DemoRekaDana2026!";
-const ORG_SLUG = "osis-smk-nusantara-1";
-const DEMO_INVITE_CODE = "OSIS-NUSA1";
+const ORG_NAME = "OSIS SMA Negeri 2 Cendekia";
+const ORG_SLUG = "osis-sman-2-cendekia";
+const DEMO_INVITE_CODE = "OSIS-SMAN2";
 
 // Minimal 1x1 PNG fallback jika sharp tidak tersedia saat runtime.
 const FALLBACK_PNG = Buffer.from(
@@ -109,6 +110,7 @@ async function cleanupTestAndOldDemoData() {
     .where(
       or(
         eq(organizations.slug, "smk-nusantara-demo"),
+        eq(organizations.slug, "osis-smk-nusantara-1"),
         eq(organizations.slug, ORG_SLUG),
         ilike(organizations.slug, "hima-if-%"),
         ilike(organizations.slug, "org-a-%"),
@@ -254,7 +256,7 @@ async function seed() {
 
   const passwordHash = hashPassword(DEMO_PASSWORD);
 
-  // 1. Users: upsert 3 akun demo
+  // 1. Users: pertahankan 3 akun demo agar tetap selaras dengan portal dan login demo.
   console.log("Membuat/memperbarui 3 akun demo...");
   const demoEmails = [
     "budi.santoso@demo.rekadana",
@@ -284,11 +286,11 @@ async function seed() {
   const siti = byEmail["siti.rahayu@demo.rekadana"]!;
   const andi = byEmail["andi.pratama@demo.rekadana"]!;
 
-  // 2. Organisasi utama demo
-  console.log("Membuat organisasi OSIS SMK Nusantara 1...");
+  // 2. Organisasi utama demo baru
+  console.log(`Membuat organisasi ${ORG_NAME}...`);
   const [org] = await db
     .insert(organizations)
-    .values({ name: "OSIS SMK Nusantara 1", slug: ORG_SLUG })
+    .values({ name: ORG_NAME, slug: ORG_SLUG })
     .returning({ id: organizations.id });
 
   if (!org) throw new Error("Gagal membuat organisasi.");
@@ -308,94 +310,106 @@ async function seed() {
     isActive: true,
   });
 
-  // 4. Dua kegiatan demo:
-  //    - Pagelaran Seni Akhir Tahun: anggaran resmi aktif + pengajuan/pencairan siap demo
-  //    - Studi Tour Bandung: tahap perencanaan dengan 2 skenario (Hemat & Premium defisit)
+  // 4. Dua kegiatan demo baru:
+  //    - Pekan Olahraga & Bazar Siswa: anggaran resmi aktif + pengajuan/pencairan siap demo (terpilih pertama)
+  //    - Kemah Bakti & LDK Siswa: tahap perencanaan dengan 2 skenario (Surplus & Defisit)
+  const now = Date.now();
+  const porakCreatedAt = new Date(now - 24 * 3600 * 1000);
+  const kemahCreatedAt = new Date(now - 72 * 3600 * 1000);
+
   console.log("Membuat 2 kegiatan demo...");
-  const [evSeni, evTour] = await db
+  const [evPorak, evKemah] = await db
     .insert(events)
     .values([
       {
         organizationId: org.id,
-        name: "Pagelaran Seni Akhir Tahun",
-        description: "Pentas seni tahunan siswa OSIS SMK Nusantara 1.",
-        participantCount: 300,
-        availableFunds: "15000000",
+        name: "Pekan Olahraga & Bazar Siswa",
+        description:
+          "Turnamen olahraga antar kelas dan bazar kewirausahaan siswa OSIS SMA Negeri 2 Cendekia.",
+        participantCount: 240,
+        availableFunds: "12000000",
         createdBy: budi.id,
+        createdAt: porakCreatedAt,
+        updatedAt: porakCreatedAt,
       },
       {
         organizationId: org.id,
-        name: "Studi Tour Bandung",
-        description: "Kunjungan edukatif industri dan museum selama 2 hari.",
-        participantCount: 120,
-        availableFunds: "18000000",
+        name: "Kemah Bakti & LDK Siswa",
+        description:
+          "Kegiatan pelatihan kepemimpinan siswa dan bakti sosial di bumi perkemahan selama 2 hari 1 malam.",
+        participantCount: 100,
+        availableFunds: "16000000",
         createdBy: budi.id,
+        createdAt: kemahCreatedAt,
+        updatedAt: kemahCreatedAt,
       },
     ])
     .returning({ id: events.id, name: events.name });
 
-  if (!evSeni || !evTour) throw new Error("Gagal membuat event.");
+  if (!evPorak || !evKemah) throw new Error("Gagal membuat event.");
 
-  // 5. Kegiatan A (Pagelaran Seni): Skenario final + BudgetVersion #1 approved (Rp 14.000.000 <= Pagu Rp 15.000.000)
-  const [scenSeni] = await db
+  // 5. Kegiatan A (Pekan Olahraga & Bazar Siswa): Skenario final + BudgetVersion #1 approved (Rp 11.000.000 <= Pagu Rp 12.000.000)
+  const [scenPorak] = await db
     .insert(budgetScenarios)
     .values({
-      eventId: evSeni.id,
-      name: "Skenario Final Pentas",
-      description: "Rincian biaya resmi pagelaran seni akhir tahun.",
-      participantCount: 300,
+      eventId: evPorak.id,
+      name: "Skenario Final Pelaksanaan",
+      description: "Rincian biaya resmi Pekan Olahraga & Bazar Siswa.",
+      participantCount: 240,
       createdBy: budi.id,
     })
     .returning({ id: budgetScenarios.id });
 
-  if (!scenSeni) throw new Error("Gagal membuat skenario Pagelaran Seni.");
+  if (!scenPorak) {
+    throw new Error("Gagal membuat skenario Pekan Olahraga & Bazar Siswa.");
+  }
 
-  const seniItemsData = [
+  const porakItemsData = [
     {
-      name: "Sewa Panggung & Tenda",
-      category: "Dekorasi",
+      name: "Sewa Lapangan & Tenda Bazar",
+      category: "Venue",
       priority: "required",
       quantity: "1",
-      cost: "4500000",
-      total: "4500000",
+      cost: "3500000",
+      total: "3500000",
     },
     {
-      name: "Kostum Penampil",
+      name: "Piala, Medali & Perlengkapan Tanding",
       category: "Perlengkapan",
       priority: "required",
-      quantity: "60",
-      cost: "60000",
-      total: "3600000",
+      quantity: "25",
+      cost: "120000",
+      total: "3000000",
     },
     {
-      name: "Konsumsi Panitia & Tamu",
+      name: "Konsumsi Wasit, Panitia & Medis",
       category: "Konsumsi",
       priority: "normal",
-      quantity: "100",
+      quantity: "80",
       cost: "25000",
-      total: "2500000",
+      total: "2000000",
     },
     {
-      name: "Sewa Sound System & Genset",
-      category: "Teknis",
+      name: "Honorarium Wasit & Tim Medis",
+      category: "Operasional",
       priority: "required",
-      quantity: "1",
-      cost: "2200000",
-      total: "2200000",
+      quantity: "10",
+      cost: "150000",
+      total: "1500000",
     },
     {
-      name: "Dokumentasi & Spanduk",
+      name: "Spanduk, ID Card & Dokumentasi",
       category: "Publikasi",
       priority: "normal",
       quantity: "1",
-      cost: "1200000",
-      total: "1200000",
+      cost: "1000000",
+      total: "1000000",
     },
   ];
 
   await db.insert(budgetScenarioItems).values(
-    seniItemsData.map((it) => ({
-      scenarioId: scenSeni.id,
+    porakItemsData.map((it) => ({
+      scenarioId: scenPorak.id,
       name: it.name,
       category: it.category,
       priority: it.priority,
@@ -404,30 +418,32 @@ async function seed() {
     }))
   );
 
-  const [bvSeni] = await db
+  const [bvPorak] = await db
     .insert(budgetVersions)
     .values({
-      eventId: evSeni.id,
-      sourceScenarioId: scenSeni.id,
+      eventId: evPorak.id,
+      sourceScenarioId: scenPorak.id,
       versionNumber: 1,
       status: "approved",
-      snapshotTotal: "14000000",
-      snapshotParticipantCount: 300,
-      snapshotAvailableFunds: "15000000",
+      snapshotTotal: "11000000",
+      snapshotParticipantCount: 240,
+      snapshotAvailableFunds: "12000000",
       submittedBy: budi.id,
-      submittedAt: new Date(Date.now() - 48 * 3600 * 1000),
+      submittedAt: new Date(now - 48 * 3600 * 1000),
       reviewedBy: siti.id,
-      reviewedAt: new Date(Date.now() - 36 * 3600 * 1000),
+      reviewedAt: new Date(now - 36 * 3600 * 1000),
     })
     .returning({ id: budgetVersions.id });
 
-  if (!bvSeni) throw new Error("Gagal membuat budget version Pagelaran Seni.");
+  if (!bvPorak) {
+    throw new Error("Gagal membuat budget version Pekan Olahraga & Bazar Siswa.");
+  }
 
   const insertedBudgetItems = await db
     .insert(budgetItems)
     .values(
-      seniItemsData.map((it) => ({
-        budgetVersionId: bvSeni.id,
+      porakItemsData.map((it) => ({
+        budgetVersionId: bvPorak.id,
         name: it.name,
         category: it.category,
         quantity: it.quantity,
@@ -438,192 +454,223 @@ async function seed() {
     .returning({ id: budgetItems.id, name: budgetItems.name });
 
   const byItemName = Object.fromEntries(insertedBudgetItems.map((i) => [i.name, i]));
-  const biPanggung = byItemName["Sewa Panggung & Tenda"]!;
-  const biKostum = byItemName["Kostum Penampil"]!;
-  const biSound = byItemName["Sewa Sound System & Genset"]!;
+  const biLapangan = byItemName["Sewa Lapangan & Tenda Bazar"]!;
+  const biPiala = byItemName["Piala, Medali & Perlengkapan Tanding"]!;
+  const biWasit = byItemName["Honorarium Wasit & Tim Medis"]!;
 
-  // 6. Expense requests Pagelaran Seni (paid + approved + submitted)
-  const [exPanggung] = await db
+  // 6. Expense requests Pekan Olahraga & Bazar Siswa (paid + approved + submitted)
+  const [exLapangan] = await db
     .insert(expenseRequests)
     .values({
-      eventId: evSeni.id,
-      budgetVersionId: bvSeni.id,
-      budgetItemId: biPanggung.id,
+      eventId: evPorak.id,
+      budgetVersionId: bvPorak.id,
+      budgetItemId: biLapangan.id,
       requestedBy: andi.id,
-      title: "DP Sewa Panggung & Tenda",
-      description: "Uang muka 50% sewa panggung utama ke CV Maju Bersama.",
-      requestedAmount: "2250000",
-      approvedAmount: "2250000",
+      title: "DP Sewa Lapangan & 6 Tenda Bazar",
+      description:
+        "Uang muka 50% sewa lapangan futsal dan 6 tenda stan bazar ke CV Arena Sporta.",
+      requestedAmount: "1750000",
+      approvedAmount: "1750000",
       status: "paid",
       reviewedBy: siti.id,
-      reviewedAt: new Date(Date.now() - 24 * 3600 * 1000),
+      reviewedAt: new Date(now - 20 * 3600 * 1000),
+      createdAt: new Date(now - 22 * 3600 * 1000),
+      updatedAt: new Date(now - 20 * 3600 * 1000),
     })
     .returning({ id: expenseRequests.id });
 
-  if (!exPanggung) throw new Error("Gagal membuat expense DP panggung.");
+  if (!exLapangan) throw new Error("Gagal membuat expense DP lapangan.");
 
   await db.insert(payments).values({
-    expenseRequestId: exPanggung.id,
-    idempotencyKey: `seed-pay-panggung-${Date.now()}`,
-    amount: "2250000",
+    expenseRequestId: exLapangan.id,
+    idempotencyKey: `seed-pay-lapangan-${now}`,
+    amount: "1750000",
     postedBy: siti.id,
-    notes: "Transfer Bank BNI ke rekening CV Maju Bersama.",
+    notes: "Transfer Bank Mandiri ke rekening CV Arena Sporta.",
   });
 
   await db.insert(expenseRequests).values({
-    eventId: evSeni.id,
-    budgetVersionId: bvSeni.id,
-    budgetItemId: biKostum.id,
+    eventId: evPorak.id,
+    budgetVersionId: bvPorak.id,
+    budgetItemId: biPiala.id,
     requestedBy: andi.id,
-    title: "Pembelian Kostum Penampil",
-    description: "Pembayaran tahap pertama 30 set kostum tari dan paduan suara.",
-    requestedAmount: "1800000",
-    approvedAmount: "1800000",
+    title: "Pengadaan Piala & Medali Kejuaraan",
+    description:
+      "Pembelian 9 set piala bergilir dan 48 medali akrilik cabang olahraga.",
+    requestedAmount: "1650000",
+    approvedAmount: "1650000",
     status: "approved",
     reviewedBy: siti.id,
-    reviewedAt: new Date(Date.now() - 12 * 3600 * 1000),
+    reviewedAt: new Date(now - 10 * 3600 * 1000),
+    createdAt: new Date(now - 14 * 3600 * 1000),
+    updatedAt: new Date(now - 10 * 3600 * 1000),
   });
 
-  const [exSound] = await db
+  const [exWasit] = await db
     .insert(expenseRequests)
     .values({
-      eventId: evSeni.id,
-      budgetVersionId: bvSeni.id,
-      budgetItemId: biSound.id,
+      eventId: evPorak.id,
+      budgetVersionId: bvPorak.id,
+      budgetItemId: biWasit.id,
       requestedBy: andi.id,
-      title: "Sewa Sound System & Genset",
-      description: "Paket audio lapangan 5000W beserta operator selama acara.",
-      requestedAmount: "2200000",
+      title: "Honorarium Wasit & Petugas P3K",
+      description:
+        "Honor 6 wasit pertandingan dan 4 petugas medis UKS selama 3 hari lomba.",
+      requestedAmount: "1500000",
       status: "submitted",
+      createdAt: new Date(now - 4 * 3600 * 1000),
+      updatedAt: new Date(now - 4 * 3600 * 1000),
     })
     .returning({ id: expenseRequests.id });
 
-  if (!exSound) throw new Error("Gagal membuat expense sound system.");
+  if (!exWasit) throw new Error("Gagal membuat expense honorarium wasit.");
 
   // 7. Upload 2 bukti nota nyata ke Neon Object Storage S3
   console.log("Mengunggah 2 sample bukti transaksi ke Neon Object Storage...");
-  const pngPanggung = await buildReceiptPng({
-    receiptNumber: "KW-2026-101",
-    vendor: "CV MAJU BERSAMA",
-    title: "DP Sewa Panggung & Tenda",
-    amountText: "Rp 2.250.000",
-    dateText: "30 Nov 2026",
-    note: "Transfer BNI lunas 50%",
+  const pngLapangan = await buildReceiptPng({
+    receiptNumber: "KW-2026-301",
+    vendor: "CV ARENA SPORTA",
+    title: "DP Sewa Lapangan & 6 Tenda Bazar",
+    amountText: "Rp 1.750.000",
+    dateText: "01 Des 2026",
+    note: "Transfer Mandiri DP 50%",
   });
   const upload1 = await uploadEvidence({
-    expenseRequestId: exPanggung.id,
+    expenseRequestId: exLapangan.id,
     uploadedBy: andi.id,
     organizationId: org.id,
-    originalFileName: "kwitansi-dp-panggung.png",
-    fileBuffer: pngPanggung,
+    originalFileName: "kwitansi-dp-lapangan-tenda.png",
+    fileBuffer: pngLapangan,
   });
   if (!upload1.ok) {
     console.warn("Peringatan upload evidence 1:", upload1.message);
   }
 
-  const pngSound = await buildReceiptPng({
-    receiptNumber: "INV-2026-204",
-    vendor: "AUDIO NUSANTARA PRO",
-    title: "Sewa Sound System & Genset",
-    amountText: "Rp 2.200.000",
-    dateText: "02 Des 2026",
-    note: "Penawaran resmi 5000W + operator",
+  const pngWasit = await buildReceiptPng({
+    receiptNumber: "INV-2026-412",
+    vendor: "ASOSIASI WASIT KOTA",
+    title: "Honorarium Wasit & Petugas P3K",
+    amountText: "Rp 1.500.000",
+    dateText: "04 Des 2026",
+    note: "Surat tugas 6 wasit + 4 tim P3K",
   });
   const upload2 = await uploadEvidence({
-    expenseRequestId: exSound.id,
+    expenseRequestId: exWasit.id,
     uploadedBy: andi.id,
     organizationId: org.id,
-    originalFileName: "nota-sound-system.png",
-    fileBuffer: pngSound,
+    originalFileName: "surat-tugas-wasit-p3k.png",
+    fileBuffer: pngWasit,
   });
   if (!upload2.ok) {
     console.warn("Peringatan upload evidence 2:", upload2.message);
   }
 
-  // 8. Kegiatan B (Studi Tour Bandung): 2 skenario (Hemat + Premium defisit) untuk demo Scenario Lab
-  console.log("Membuat 2 skenario perbandingan untuk Studi Tour Bandung...");
-  const [scenHemat, scenPremium] = await db
+  // 8. Kegiatan B (Kemah Bakti & LDK Siswa): 2 skenario (Surplus + Defisit) untuk demo Scenario Lab
+  console.log("Membuat 2 skenario perbandingan untuk Kemah Bakti & LDK Siswa...");
+  const [scenTenda, scenBarak] = await db
     .insert(budgetScenarios)
     .values([
       {
-        eventId: evTour.id,
-        name: "Skenario A: Paket Hemat",
-        description: "Perjalanan 1 hari penuh tanpa menginap, sesuai pagu kas.",
-        participantCount: 120,
+        eventId: evKemah.id,
+        name: "Skenario A: Paket Tenda Mandiri",
+        description:
+          "Menggunakan tenda regu sekolah dengan katering hemat, sesuai pagu kas.",
+        participantCount: 100,
         createdBy: budi.id,
       },
       {
-        eventId: evTour.id,
-        name: "Skenario B: Paket Premium",
-        description: "Menginap 1 malam dengan bus executive (melebihi pagu).",
-        participantCount: 120,
+        eventId: evKemah.id,
+        name: "Skenario B: Paket Barak & Materi Eksternal",
+        description:
+          "Menyewa barak permanen, aula multimedia, dan pemateri tamu luar sekolah (melebihi pagu).",
+        participantCount: 100,
         createdBy: budi.id,
       },
     ])
     .returning({ id: budgetScenarios.id });
 
-  if (!scenHemat || !scenPremium) {
-    throw new Error("Gagal membuat skenario Studi Tour.");
+  if (!scenTenda || !scenBarak) {
+    throw new Error("Gagal membuat skenario Kemah Bakti & LDK Siswa.");
   }
 
   await db.insert(budgetScenarioItems).values([
     {
-      scenarioId: scenHemat.id,
-      name: "Sewa Bus Pariwisata (3 Unit)",
+      scenarioId: scenTenda.id,
+      name: "Sewa Truk & Bus Angkut (2 Unit)",
       category: "Transportasi",
       priority: "required",
-      quantity: "3",
-      estimatedUnitCost: "3000000",
+      quantity: "2",
+      estimatedUnitCost: "2750000",
     },
     {
-      scenarioId: scenHemat.id,
-      name: "Konsumsi Peserta & Panitia",
+      scenarioId: scenTenda.id,
+      name: "Konsumsi 4 Kali Makan Peserta",
       category: "Konsumsi",
       priority: "required",
-      quantity: "120",
-      estimatedUnitCost: "40000",
+      quantity: "100",
+      estimatedUnitCost: "60000",
     },
     {
-      scenarioId: scenHemat.id,
-      name: "Tiket Masuk Museum & Edukasi",
-      category: "Wisata",
+      scenarioId: scenTenda.id,
+      name: "Sewa Bumi Perkemahan & Aula",
+      category: "Lokasi",
+      priority: "required",
+      quantity: "1",
+      estimatedUnitCost: "2000000",
+    },
+    {
+      scenarioId: scenTenda.id,
+      name: "Paket Sembako Bakti Sosial",
+      category: "Kegiatan",
       priority: "normal",
-      quantity: "120",
-      estimatedUnitCost: "20000",
+      quantity: "20",
+      estimatedUnitCost: "50000",
     },
     {
-      scenarioId: scenPremium.id,
-      name: "Sewa Bus Executive (3 Unit)",
+      scenarioId: scenBarak.id,
+      name: "Sewa Bus Pariwisata AC (2 Unit)",
       category: "Transportasi",
       priority: "required",
-      quantity: "3",
-      estimatedUnitCost: "4000000",
+      quantity: "2",
+      estimatedUnitCost: "3500000",
     },
     {
-      scenarioId: scenPremium.id,
-      name: "Penginapan 1 Malam",
+      scenarioId: scenBarak.id,
+      name: "Sewa Barak Permanen & Aula",
       category: "Akomodasi",
-      priority: "normal",
-      quantity: "60",
-      estimatedUnitCost: "100000",
+      priority: "required",
+      quantity: "100",
+      estimatedUnitCost: "55000",
     },
     {
-      scenarioId: scenPremium.id,
-      name: "Tiket Wisata Terpadu",
-      category: "Wisata",
+      scenarioId: scenBarak.id,
+      name: "Konsumsi Prasmanan Peserta",
+      category: "Konsumsi",
+      priority: "required",
+      quantity: "100",
+      estimatedUnitCost: "50000",
+    },
+    {
+      scenarioId: scenBarak.id,
+      name: "Honor Pemateri & Paket Baksos",
+      category: "Kegiatan",
       priority: "optional",
-      quantity: "120",
-      estimatedUnitCost: "20000",
+      quantity: "1",
+      estimatedUnitCost: "1500000",
     },
   ]);
 
   console.log("Seed demo bersih selesai.");
   console.log("--- Ringkasan ---");
-  console.log(`Organisasi   : OSIS SMK Nusantara 1 (${org.id})`);
+  console.log(`Organisasi   : ${ORG_NAME} (${org.id})`);
   console.log(`Kode Gabung  : ${DEMO_INVITE_CODE}`);
   console.log(`Akun Demo    : budi=${budi.id}, siti=${siti.id}, andi=${andi.id}`);
-  console.log(`Kegiatan A   : ${evSeni.name} (Anggaran Resmi Rp 14.000.000, 3 pengajuan, 2 bukti)`);
-  console.log(`Kegiatan B   : ${evTour.name} (2 skenario di Scenario Lab, siap diajukan)`);
+  console.log(
+    `Kegiatan A   : ${evPorak.name} (Anggaran Resmi Rp 11.000.000, 3 pengajuan, 2 bukti)`
+  );
+  console.log(
+    `Kegiatan B   : ${evKemah.name} (2 skenario di Scenario Lab, siap diajukan)`
+  );
   process.exit(0);
 }
 
